@@ -228,13 +228,13 @@ body.size5 #sizes {
 #share {
     position: absolute;
     left: 20px;
-    top: 795px;
+    top: 825px;
 }
 
 #openFontSettings,
 #favorites,
 #share {
-    top: calc(795px + 3em);
+    top: calc(825px + 3em);
 }
 
 #share {
@@ -294,7 +294,7 @@ body.size5 #download,
 body.size1 #reset,
 body.size4 #reset,
 body.size5 #reset {
-    top: calc(795px - 80px);
+    top: calc(825px - 80px);
 }
 
 body.size1 #openFontSettings,
@@ -303,13 +303,13 @@ body.size5 #openFontSettings,
 body.size1 #favorites,
 body.size4 #favorites,
 body.size5 #favorites {
-    top: calc(795px - 80px + 3em);
+    top: calc(825px - 80px + 3em);
 }
 
 body.size1 #share,
 body.size4 #share,
 body.size5 #share {
-    top: calc(795px - 80px + 6em);
+    top: calc(825px - 80px + 6em);
 }
 
 body.size2 #color2splitselector {
@@ -538,7 +538,8 @@ label.image-upload {
     float: right;
 }
 
-label[for="type"] {
+label[for="type"],
+label[for="type2"] {
     width: auto;
     display: inline-block;
 }

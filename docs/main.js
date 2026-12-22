@@ -32,7 +32,8 @@ function initCardImageGenerator() {
         "%": ["VP", "white", "Victory"],
         "#": ["VP-Token", "white", "Victory"], //German VP Token (not a nice decision of ASS Altenburger, but maybe nice to have to keep the cards consistent)
         "\\$": ["Coin", "black", "Treasure"],
-        "\\*": ["Sun", "black", "Treasure"],
+        "\\°": ["Sun", "black", "Treasure"],
+        "\\&": ["Book", "black", "Treasure"],
         "§": ["Custom Icon", "white", "Treasure"]
     };
     var iconsInPrice = icons;
@@ -57,7 +58,8 @@ function initCardImageGenerator() {
 		["Way", [1, 1.15, 1.25, 0.25, 0.3, 0.35, 1.6, 1.6, 1.6, 1.3, 1.3, 1.3]],
 		["Ally", [1, 0.95, 0.85, 0.35, 0.3, 0.15, 0.9, 0.8, 0.7, 0.9, 0.8, 0.7]],
 		["Trait", [0.95, 0.8, 1.1, 0.3, 0.25, 0.35, 1.6, 1.6, 1.6, 1.3, 1.3, 1.3]],
-		["Prophecy", [0.6, 1.0, 1.2, 0.1, 0.2, 0.3, 1.1, 1.1, 1.1, 0.6, 0.6, 0.6]]
+		["Prophecy", [0.6, 1.0, 1.2, 0.1, 0.2, 0.3, 1.1, 1.1, 1.1, 0.6, 0.6, 0.6]],
+		["Study", [0.55, 0.52, 0.72, 0, 0, 0, 0.55, 0.52, 0.72, 1, 1, 1]]
 	];
     var boldableKeywords = [ //case-insensitive
 		"card",
@@ -135,8 +137,9 @@ function initCardImageGenerator() {
     var recoloredImages = [];
 
     function draw() {
+        var studyBannerRecolorFactors = [1, 1, 1, 0, 0, 0, 0.62, 0.55, 1.05, 1, 1, 1];
 
-        function getRecoloredImage(imageID, colorID, offset) {
+        function getRecoloredImage(imageID, colorID, offset, recolorFactorsOverride) {
             if (!recoloredImages[imageID]) { //http://stackoverflow.com/questions/1445862/possible-to-use-html-images-like-canvas-with-getimagedata-putimagedata
                 var cnvs = document.createElement("canvas");
                 var w = images[imageID].width,
@@ -151,7 +154,9 @@ function initCardImageGenerator() {
 
                 offset = offset || 0;
                 var recolorFactors;
-                if (normalColorCurrentIndices[colorID] === normalColorCustomIndices[colorID])
+                if (recolorFactorsOverride)
+                    recolorFactors = recolorFactorsOverride.slice();
+                else if (normalColorCurrentIndices[colorID] === normalColorCustomIndices[colorID])
                     recolorFactors = recolorFactorList[colorID].slice(0, 3);
                 else if (normalColorCurrentIndices[colorID] > normalColorCustomIndices[colorID])
                     recolorFactors = recolorFactorList[colorID];
@@ -162,7 +167,27 @@ function initCardImageGenerator() {
                 while (recolorFactors.length < 6)
                     recolorFactors.push(0);
 
-                if (offset == 0) {
+                var factorIndex = normalColorCurrentIndices[colorID] - colorID;
+                var isStudyColor = factorIndex >= 0 && normalColorFactorLists[factorIndex] && normalColorFactorLists[factorIndex][0] == "Study";
+                var preserveLandscapeStudyAsset = templateSize == 1 && isStudyColor && (imageID == 8 || imageID == 15);
+                var landscapeStudyAsset = templateSize == 1 && isStudyColor && imageID == 6;
+                if (landscapeStudyAsset) {
+                    for (var px = 0, ct = w * h * 4; px < ct; px += 4) {
+                        if (!rgba[px + 3])
+                            continue;
+                        var r = rgba[px], g = rgba[px + 1], b = rgba[px + 2];
+                        var isNeutral = Math.max(r, g, b) - Math.min(r, g, b) < 38;
+                        if (isNeutral) {
+                            var luminance = r * 0.299 + g * 0.587 + b * 0.114;
+                            rgba[px] = Math.round(Math.max(0, Math.min(255, 88 + luminance * 0.22)));
+                            rgba[px + 1] = Math.round(Math.max(0, Math.min(255, 82 + luminance * 0.22)));
+                            rgba[px + 2] = Math.round(Math.max(0, Math.min(255, 125 + luminance * 0.22)));
+                        }
+                    }
+                } else if (preserveLandscapeStudyAsset) {
+                    // EventBrown and EventBar supplies the brown/metal frame. Study recoloring
+                    // those assets makes the border purple; leave their source pixels intact.
+                } else if (offset == 0) {
                     for (var ch = 0; ch < 3; ++ch)
                         recolorFactors[ch] -= recolorFactors[ch + 3];
                     for (var px = 0, ct = w * h * 4; px < ct; px += 4)
@@ -194,7 +219,7 @@ function initCardImageGenerator() {
             return icons[icon] || icons["\\" + icon];
         }
         var shadowDistance = 10;
-        var italicSubstrings = ["[i]", "Heirloom: ", "Erbstück: ", "(This is not in the Supply.)", "Keep this until Clean-up."];
+        var italicSubstrings = ["[i]", "Study:", "Heirloom: ", "Erbstück: ", "(This is not in the Supply.)", "Keep this until Clean-up."];
 
         function writeLineWithIconsReplacedWithSpaces(line, x, y, scale, family, boldSize) {
             boldSize = boldSize || 64;
@@ -529,6 +554,15 @@ function initCardImageGenerator() {
             isEachColorDark[i] = (i == 1 && normalColorCurrentIndices[1] == 0) ? isEachColorDark[0] : (((normalColorCurrentIndices[i] >= normalColorCustomIndices[i]) ? recolorFactorList[i] : normalColorFactorLists[normalColorCurrentIndices[i] - i][1]).slice(0, 3).reduce(function getSum(total, num) {
                 return total + parseFloat(num);
             }) <= 1.5);
+        function isStudyColor(colorID) {
+            if (colorID == 1 && normalColorCurrentIndices[1] == 0)
+                colorID = 0;
+            var factorIndex = normalColorCurrentIndices[colorID] - colorID;
+            return factorIndex >= 0 && normalColorFactorLists[factorIndex] && normalColorFactorLists[factorIndex][0] == "Study";
+        }
+        function shouldUseWhiteText(colorID) {
+            return isEachColorDark[colorID] || isStudyColor(colorID);
+        }
         var differentIntensities = isEachColorDark[0] != isEachColorDark[1];
 
         if (!(differentIntensities || parseInt(normalColorCurrentIndices[1]) == 0 || parseInt(normalColorCurrentIndices[0]) + 1 == parseInt(normalColorCurrentIndices[1]))) {
@@ -616,10 +650,10 @@ function initCardImageGenerator() {
             context.textBaseline = "middle";
             //context.font = "small-caps" + context.font;
             if (heirloomLine) {
-                context.drawImage(images[13], 97, 1720); //Heirloom banner
+                context.drawImage(document.getElementById("study").checked ? getRecoloredImage(13, 0, 6, studyBannerRecolorFactors) : images[13], 97, 1720); //Heirloom banner
                 writeSingleLine(heirloomLine, 701, 1799, 1040, 58, "myText");
             }
-            if (isEachColorDark[1])
+            if (shouldUseWhiteText(1))
                 context.fillStyle = "white";
             writeSingleLine(document.getElementById("title").value, 701, 215, previewLine ? 800 : 1180, 75);
             if (typeLine.split(" - ").length >= 4) {
@@ -640,7 +674,7 @@ function initCardImageGenerator() {
                 writeSingleLine(previewLine += " ", 223, 210, 0, 0, "mySpecials");
                 writeSingleLine(previewLine, 1203, 210, 0, 0, "mySpecials");
             }
-            context.fillStyle = (isEachColorDark[0]) ? "white" : "black";
+            context.fillStyle = shouldUseWhiteText(0) ? "white" : "black";
             if (!heirloomLine)
                 writeDescription("description", 701, 1500, 960, 660, 64);
             else
@@ -657,7 +691,7 @@ function initCardImageGenerator() {
             if (document.getElementById("trait").checked) {
                 context.drawImage(getRecoloredImage(28, 0), 0, 0); //TraitColorOne
                 if (heirloomLine)
-                    context.drawImage(images[14], 146, 832); //EventHeirloom
+                    context.drawImage(document.getElementById("study").checked ? getRecoloredImage(14, 0, 6, studyBannerRecolorFactors) : images[14], 146, 832); //EventHeirloom
 
                 context.drawImage(getRecoloredImage(29, 0, 6), 0, 0); //TraitUncoloredDetails
                 context.drawImage(getRecoloredImage(15, 0, 9), 0, 0); //EventBar
@@ -669,7 +703,7 @@ function initCardImageGenerator() {
 
                 context.drawImage(getRecoloredImage(6, 0), 0, 0); //EventColorOne
                 if (heirloomLine)
-                    context.drawImage(images[14], 146, 832); //EventHeirloom
+                    context.drawImage(document.getElementById("study").checked ? getRecoloredImage(14, 0, 6, studyBannerRecolorFactors) : images[14], 146, 832); //EventHeirloom
                 if (normalColorCurrentIndices[1] > 0) //two colors are different
                     context.drawImage(getRecoloredImage(7, 1), 0, 0); //EventColorTwo
                 context.drawImage(getRecoloredImage(8, 0, 6), 0, 0); //EventUncoloredDetails
@@ -683,7 +717,7 @@ function initCardImageGenerator() {
             //context.font = "small-caps" + context.font;
             if (heirloomLine)
                 writeSingleLine(heirloomLine, 1074, 900, 1600, 58, "myText");
-            if (isEachColorDark[0])
+            if (shouldUseWhiteText(0))
                 context.fillStyle = "white";
 
             if (document.getElementById("trait").checked) {
@@ -720,8 +754,8 @@ function initCardImageGenerator() {
             if (priceLine)
                 writeLineWithIconsReplacedWithSpaces(priceLine + " ", 130, 205, 85 / 90, "mySpecials"); //adding a space confuses writeLineWithIconsReplacedWithSpaces into thinking this isn't a line that needs resizing
             writeDescription("description", 1075, 1107, 1600, 283, 70);
-            writeIllustrationCredit(181, 1272, "black", "bold ");
-            writeCreatorCredit(1969, 1272, "black", "bold ");
+            writeIllustrationCredit(181, 1272, shouldUseWhiteText(0) ? "white" : "black", "bold ");
+            writeCreatorCredit(1969, 1272, shouldUseWhiteText(0) ? "white" : "black", "bold ");
 
             drawExpansionIcon(1930, 1190, 80, 80);
 
@@ -762,13 +796,13 @@ function initCardImageGenerator() {
                 context.textAlign = "left";
                 context.fillStyle = "rgb(" + Math.round(recolorFactors[0] * 224) + "," + Math.round(recolorFactors[1] * 224) + "," + Math.round(recolorFactors[2] * 224) + ")";
                 context.lineWidth = 15;
-                if (isEachColorDark[colorID])
+                if (shouldUseWhiteText(colorID))
                     context.strokeStyle = "white";
                 context.strokeText(title, 150, 1287);
                 context.fillText(title, 150, 1287);
                 context.restore();
 
-                if (isEachColorDark[colorID])
+                if (shouldUseWhiteText(colorID))
                     context.fillStyle = "white";
                 writeSingleLine(t, p ? 750 : 701, 1922, p ? 890 : 1190, 64);
                 if (p)
@@ -802,10 +836,10 @@ function initCardImageGenerator() {
             context.textBaseline = "middle";
             //context.font = "small-caps" + context.font;
             if (heirloomLine) {
-                context.drawImage(images[13], 97, 1720); //Heirloom banner
+                context.drawImage(document.getElementById("study").checked ? getRecoloredImage(13, 0, 6, studyBannerRecolorFactors) : images[13], 97, 1720); //Heirloom banner
                 writeSingleLine(heirloomLine, 701, 1799, 1040, 58, "myText");
             }
-            if (isEachColorDark[1])
+            if (shouldUseWhiteText(1))
                 context.fillStyle = "white";
             writeSingleLine(document.getElementById("title").value, 701, 215, previewLine ? 800 : 1180, 75);
             if (typeLine.split(" - ").length >= 4) {
@@ -822,7 +856,7 @@ function initCardImageGenerator() {
                 writeSingleLine(previewLine += " ", 223, 210, 0, 0, "mySpecials");
                 writeSingleLine(previewLine, 1203, 210, 0, 0, "mySpecials");
             }
-            context.fillStyle = (isEachColorDark[0]) ? "white" : "black";
+            context.fillStyle = shouldUseWhiteText(0) ? "white" : "black";
             if (!heirloomLine)
                 writeDescription("description", 701, 1060, 960, 1500, 64);
             else
@@ -842,13 +876,13 @@ function initCardImageGenerator() {
             context.textBaseline = "middle";
 
             context.save();
-            if (isEachColorDark[1])
+            if (shouldUseWhiteText(1))
                 context.fillStyle = "white";
             context.rotate(Math.PI / 2);
             writeSingleLine(document.getElementById("title").value, 700, -1920, 500, 75);
             context.restore();
             context.save();
-            if (isEachColorDark[1])
+            if (shouldUseWhiteText(1))
                 context.fillStyle = "white";
             context.rotate(Math.PI * 3 / 2);
             writeSingleLine(document.getElementById("title").value, -700, 230, 500, 75);
@@ -864,7 +898,7 @@ function initCardImageGenerator() {
             context.textAlign = "center";
             context.textBaseline = "middle";
 
-            if (isEachColorDark[1])
+            if (shouldUseWhiteText(1))
                 context.fillStyle = "white";
             writeSingleLine(document.getElementById("title").value, 464, 96, 490, 55);
 
@@ -1032,7 +1066,7 @@ function initCardImageGenerator() {
         images[i].src = "card-resources/" + sources[i];
     }
 
-    var simpleOnChangeInputCheckboxIDs = ["traveller", "trait"];
+    var simpleOnChangeInputCheckboxIDs = ["traveller", "trait", "study"];
     var simpleOnChangeInputFieldIDs = ["title", "description", "type", "credit", "creator", "price", "preview", "type2", "color2split", "boldkeys", "picture-x", "picture-y", "picture-zoom"];
     simpleOnChangeInputFieldIDs = simpleOnChangeInputFieldIDs.concat(simpleOnChangeInputCheckboxIDs);
     var simpleOnChangeButOnlyForSize2InputFieldIDs = ["title2", "description2"];
@@ -1238,6 +1272,10 @@ function initCardImageGenerator() {
                 if (checkboxElement.checked === true) {
                     document.body.classList.add(queryKey);
                 }
+                break;
+            case "study":
+                var checkboxElement = document.getElementById(queryKey);
+                checkboxElement.checked = query[queryKey] === 'true';
                 break;
             default:
                 var matches = queryKey.match(/^c(\d)\.(\d)$/);
