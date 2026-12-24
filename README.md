@@ -8,13 +8,18 @@ Open the web-app [here](https://shardofhonor.github.io/dominion-card-generator/)
 https://shardofhonor.github.io/dominion-card-generator/
 ```
 
-### Disclaimer
+## Disclaimer
 
 The design of the cards is property of the creator of the game, Donald X. Vaccarino and Rio Grande Games.
 
-### Run it yourself
+## Run it yourself
+
 This project runs directly on GitHub Pages.
 If you want to host the generator yourself, please also run your own version of [cors-anywhere](https://github.com/Rob--W/cors-anywhere), whitelist your server and replace the following URL within the sourcecode.
 ```
 https://dominion-card-generator-cors.herokuapp.com/
 ```
+
+## Status - Discontinued
+
+This project is not active any more. Consider using the newer [adambyle/dominion-card-generator](https://github.com/adambyle/dominion-card-generator) instead.
